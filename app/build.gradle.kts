@@ -12,8 +12,8 @@ android {
         applicationId = "com.baz.scrims"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.0-Phase3"
+        versionCode = 4
+        versionName = "1.0-Phase4"
     }
 
     buildTypes {

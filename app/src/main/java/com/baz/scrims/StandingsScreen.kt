@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -16,18 +17,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 
 data class SavedMatch(
     val matchNumber: Int,
@@ -97,6 +104,9 @@ fun StandingsScreen(
     val standings = computeOverallStandings(savedMatches, isOfficial)
     val mvpTeam = standings.maxByOrNull { it.killPts }
 
+    var showPosterDialog by remember { mutableStateOf(false) }
+    var selectedTheme by remember { mutableStateOf(PosterTheme.CYBER_GOLD) }
+
     fun buildFormattedStandings(): String {
         val sb = StringBuilder()
         sb.append("🏆 *$tournamentName - OVERALL STANDINGS* 🏆\n")
@@ -116,28 +126,122 @@ fun StandingsScreen(
         return sb.toString()
     }
 
+    if (showPosterDialog && standings.isNotEmpty()) {
+        val previewBitmap = remember(selectedTheme, standings, tournamentName) {
+            generateStandingsPoster(tournamentName, savedMatches.size, standings, selectedTheme)
+        }
+
+        Dialog(onDismissRequest = { showPosterDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CardDark, RoundedCornerShape(16.dp))
+                    .border(1.dp, NeonYellow.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("HD ESPORTS POSTER", color = NeonYellow, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+
+                // Theme Selector Chips
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PosterTheme.entries.forEach { theme ->
+                        val isSelected = theme == selectedTheme
+                        Button(
+                            onClick = { selectedTheme = theme },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSelected) NeonYellow else Color(0xFF232836)
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f).height(36.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                theme.label,
+                                color = if (isSelected) Color.Black else TextPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // Poster Preview
+                Image(
+                    bitmap = previewBitmap.asImageBitmap(),
+                    contentDescription = "Points Table Poster",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(380.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BgDark)
+                )
+
+                // Save & Share Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val savedUri = savePosterToGallery(context, previewBitmap, tournamentName)
+                            if (savedUri != null) {
+                                Toast.makeText(context, "Saved to Pictures/BAZ Scrims!", Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(context, "Failed to save poster", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("SAVE", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    Button(
+                        onClick = {
+                            sharePosterImage(context, previewBitmap, tournamentName)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("SHARE", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                    }
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // MVP Banner Card
         if (mvpTeam != null && mvpTeam.killPts > 0) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(CardDark, RoundedCornerShape(14.dp))
                     .border(1.dp, NeonYellow.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                    .padding(14.dp),
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = NeonYellow, modifier = Modifier.size(30.dp))
+                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = NeonYellow, modifier = Modifier.size(28.dp))
                     Column {
                         Text("TOP FRAGGER / MVP", color = NeonYellow, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                        Text(mvpTeam.teamName, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(mvpTeam.teamName, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 Box(
@@ -150,7 +254,6 @@ fun StandingsScreen(
             }
         }
 
-        // Saved Matches Strip
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -191,7 +294,6 @@ fun StandingsScreen(
             }
         }
 
-        // Table Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -208,7 +310,6 @@ fun StandingsScreen(
             Text("PTS", color = NeonYellow, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.width(36.dp))
         }
 
-        // Standings List
         if (standings.isEmpty()) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -227,9 +328,9 @@ fun StandingsScreen(
             ) {
                 itemsIndexed(standings) { index, team ->
                     val rankColor = when (index) {
-                        0 -> Color(0xFFFFD700) // Gold
-                        1 -> Color(0xFFC0C0C0) // Silver
-                        2 -> Color(0xFFCD7F32) // Bronze
+                        0 -> Color(0xFFFFD700)
+                        1 -> Color(0xFFC0C0C0)
+                        2 -> Color(0xFFCD7F32)
                         else -> TextSecondary
                     }
 
@@ -265,7 +366,25 @@ fun StandingsScreen(
             }
         }
 
-        // Copy & Share Standings Buttons
+        // Export HD Poster Button
+        Button(
+            onClick = {
+                if (standings.isEmpty()) {
+                    Toast.makeText(context, "Save at least 1 match first!", Toast.LENGTH_SHORT).show()
+                } else {
+                    showPosterDialog = true
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Icon(Icons.Default.Image, contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("EXPORT HD POSTER", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+        }
+
+        // Text Copy & Share Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -281,12 +400,12 @@ fun StandingsScreen(
                     Toast.makeText(context, "Standings Copied!", Toast.LENGTH_SHORT).show()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232836)),
-                modifier = Modifier.weight(1f).height(50.dp),
+                modifier = Modifier.weight(1f).height(46.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("COPY TABLE", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("COPY TEXT", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
 
             Button(
@@ -301,13 +420,13 @@ fun StandingsScreen(
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "Share Overall Standings"))
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
-                modifier = Modifier.weight(1f).height(50.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232836)),
+                modifier = Modifier.weight(1f).height(46.dp),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Share, contentDescription = null, tint = NeonYellow, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("SHARE TABLE", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+                Text("SHARE TEXT", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
     }
