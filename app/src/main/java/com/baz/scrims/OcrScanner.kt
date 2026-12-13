@@ -30,40 +30,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
-data class MatchResultRow(
-    val id: Int,
-    var rank: Int,
-    var teamName: String,
-    var kills: Int
-)
-
-fun calculatePlacementPoints(rank: Int, isOfficial: Boolean): Int {
-    return if (isOfficial) {
-        when (rank) {
-            1 -> 10
-            2 -> 6
-            3 -> 5
-            4 -> 4
-            5 -> 3
-            6 -> 2
-            7, 8 -> 1
-            else -> 0
-        }
-    } else {
-        when (rank) {
-            1 -> 15
-            2 -> 12
-            3 -> 10
-            4 -> 8
-            5 -> 6
-            6 -> 4
-            7 -> 2
-            8, 9, 10, 11, 12 -> 1
-            else -> 0
-        }
-    }
-}
-
 fun parseOcrTextToResults(rawText: String): List<MatchResultRow> {
     val lines = rawText.lines().map { it.trim() }.filter { it.length >= 2 }
     val parsed = mutableListOf<MatchResultRow>()
@@ -101,11 +67,10 @@ fun parseOcrTextToResults(rawText: String): List<MatchResultRow> {
 
 @Composable
 fun OcrScannerScreen(
-    pointSystem: String,
+    pointConfig: PointConfig,
     onSaveMatch: (List<MatchResultRow>) -> Unit
 ) {
     val context = LocalContext.current
-    val isOfficial = pointSystem.startsWith("Official")
 
     var isScanning by remember { mutableStateOf(false) }
     var rawOcrText by remember { mutableStateOf("") }
@@ -162,9 +127,9 @@ fun OcrScannerScreen(
             ) {
                 Text("AUTO OCR SCANNER", color = NeonCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = if (isOfficial) "Mode: 10-6-5" else "Mode: 15-12-10",
+                    text = "${pointConfig.label} (${pointConfig.perKill}pt/Kill)",
                     color = NeonYellow,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -252,7 +217,7 @@ fun OcrScannerScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 itemsIndexed(results, key = { _, item -> item.id }) { index, row ->
-                    val totalPts = calculatePlacementPoints(row.rank, isOfficial) + row.kills
+                    val totalPts = pointConfig.getTotalPts(row.rank, row.kills)
 
                     Row(
                         modifier = Modifier
@@ -312,7 +277,6 @@ fun OcrScannerScreen(
                 }
             }
 
-            // Save Match Button
             Button(
                 onClick = {
                     onSaveMatch(results.map { it.copy() })

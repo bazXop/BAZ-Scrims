@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color as AColor
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -30,7 +31,7 @@ enum class PosterTheme(
         bgBottom = AColor.parseColor("#090B10"),
         accent = AColor.parseColor("#FFD600"),
         secondary = AColor.parseColor("#00E5FF"),
-        cardBg = AColor.parseColor("#1C202B")
+        cardBg = AColor.parseColor("#D91C202B")
     ),
     CRIMSON_FIRE(
         label = "Crimson Fire",
@@ -38,7 +39,7 @@ enum class PosterTheme(
         bgBottom = AColor.parseColor("#0B0709"),
         accent = AColor.parseColor("#FF2E4C"),
         secondary = AColor.parseColor("#FF9100"),
-        cardBg = AColor.parseColor("#211216")
+        cardBg = AColor.parseColor("#D9211216")
     ),
     ICE_CYAN(
         label = "Ice Cyan",
@@ -46,8 +47,57 @@ enum class PosterTheme(
         bgBottom = AColor.parseColor("#060C12"),
         accent = AColor.parseColor("#00E5FF"),
         secondary = AColor.parseColor("#7C4DFF"),
-        cardBg = AColor.parseColor("#10202E")
+        cardBg = AColor.parseColor("#D910202E")
     )
+}
+
+private fun drawPosterBackground(canvas: Canvas, width: Int, height: Int, theme: PosterTheme, bgBitmap: Bitmap?) {
+    if (bgBitmap != null) {
+        val dst = Rect(0, 0, width, height)
+        canvas.drawBitmap(bgBitmap, null, dst, null)
+        val overlay = Paint().apply { color = AColor.parseColor("#B8090B10") }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), overlay)
+    } else {
+        val bgPaint = Paint().apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                theme.bgTop, theme.bgBottom, Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+    }
+    val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.accent }
+    canvas.drawRect(0f, 0f, width.toFloat(), 14f, accentPaint)
+}
+
+private fun drawPosterLogoAndFooter(
+    canvas: Canvas,
+    width: Int,
+    height: Int,
+    theme: PosterTheme,
+    logoBitmap: Bitmap?,
+    watermark: String
+) {
+    if (logoBitmap != null) {
+        val scaledLogo = Bitmap.createScaledBitmap(logoBitmap, 100, 100, true)
+        val logoRect = RectF(54f, 38f, 154f, 138f)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.accent
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+        canvas.drawBitmap(scaledLogo, 54f, 38f, null)
+        canvas.drawRect(logoRect, borderPaint)
+    }
+
+    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.parseColor("#B0B8C8")
+        textSize = 22f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        letterSpacing = 0.14f
+    }
+    canvas.drawText(watermark.ifBlank { "POWERED BY BAZ SCRIMS" }.uppercase(), width / 2f, height - 30f, footerPaint)
 }
 
 fun generateStandingsPoster(
@@ -55,47 +105,25 @@ fun generateStandingsPoster(
     matchCount: Int,
     standings: List<TeamStanding>,
     theme: PosterTheme,
-    logoBitmap: Bitmap? = null
+    logoBitmap: Bitmap? = null,
+    bgBitmap: Bitmap? = null,
+    watermark: String = "POWERED BY BAZ SCRIMS"
 ): Bitmap {
     val width = 1080
     val height = 1350
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    // 1. Background Gradient
-    val bgPaint = Paint().apply {
-        shader = LinearGradient(
-            0f, 0f, 0f, height.toFloat(),
-            theme.bgTop, theme.bgBottom, Shader.TileMode.CLAMP
-        )
-    }
-    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+    drawPosterBackground(canvas, width, height, theme, bgBitmap)
+    drawPosterLogoAndFooter(canvas, width, height, theme, logoBitmap, watermark)
 
-    // Top Accent Bar
-    val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.accent }
-    canvas.drawRect(0f, 0f, width.toFloat(), 14f, accentPaint)
-
-    // Custom Logo (Top-Left if selected)
-    if (logoBitmap != null) {
-        val scaledLogo = Bitmap.createScaledBitmap(logoBitmap, 104, 104, true)
-        val logoRect = RectF(56f, 40f, 160f, 144f)
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.accent
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-        canvas.drawBitmap(scaledLogo, 56f, 40f, null)
-        canvas.drawRect(logoRect, borderPaint)
-    }
-
-    // 2. Title & Subtitle
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AColor.WHITE
-        textSize = 54f
+        textSize = 52f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
-    canvas.drawText(tournamentName.uppercase().take(22), width / 2f, 96f, titlePaint)
+    canvas.drawText(tournamentName.uppercase().take(22), width / 2f, 94f, titlePaint)
 
     val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.accent
@@ -104,13 +132,12 @@ fun generateStandingsPoster(
         textAlign = Paint.Align.CENTER
         letterSpacing = 0.12f
     }
-    canvas.drawText("OVERALL STANDINGS  •  $matchCount MATCHES", width / 2f, 142f, subPaint)
+    canvas.drawText("OVERALL STANDINGS  •  $matchCount MATCHES", width / 2f, 140f, subPaint)
 
-    // 3. MVP Highlight Box
     val mvp = standings.maxByOrNull { it.killPts }
     var tableStartY = 185f
     if (mvp != null && mvp.killPts > 0) {
-        val mvpRect = RectF(60f, 170f, width - 60f, 245f)
+        val mvpRect = RectF(60f, 168f, width - 60f, 242f)
         val mvpBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.cardBg }
         val mvpBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accent
@@ -122,29 +149,28 @@ fun generateStandingsPoster(
 
         val mvpLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accent
-            textSize = 24f
+            textSize = 23f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("★ MVP / TOP FRAGGER:", 92f, 217f, mvpLabelPaint)
+        canvas.drawText("★ MVP / TOP FRAGGER:", 92f, 214f, mvpLabelPaint)
 
         val mvpNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AColor.WHITE
-            textSize = 28f
+            textSize = 27f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText(mvp.teamName.take(18), 400f, 218f, mvpNamePaint)
+        canvas.drawText(mvp.teamName.take(18), 395f, 215f, mvpNamePaint)
 
         val mvpKillsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.secondary
-            textSize = 28f
+            textSize = 27f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("${mvp.killPts} KILLS", width - 92f, 218f, mvpKillsPaint)
-        tableStartY = 270f
+        canvas.drawText("${mvp.killPts} KILLS", width - 92f, 215f, mvpKillsPaint)
+        tableStartY = 266f
     }
 
-    // 4. Table Header
     val headerRect = RectF(50f, tableStartY, width - 50f, tableStartY + 54f)
     val headerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.accent }
     canvas.drawRoundRect(headerRect, 12f, 12f, headerBg)
@@ -165,7 +191,6 @@ fun generateStandingsPoster(
     canvas.drawText("KILLS", 865f, hY, hCenterPaint)
     canvas.drawText("TOTAL", 965f, hY, hCenterPaint)
 
-    // 5. Team Rows
     val displayTeams = standings.take(16)
     val rowHeight = 56f
     val rowGap = 7f
@@ -195,7 +220,7 @@ fun generateStandingsPoster(
 
     displayTeams.forEachIndexed { index, team ->
         val rect = RectF(50f, currentY, width - 50f, currentY + rowHeight)
-        rowBgPaint.color = if (index % 2 == 0) theme.cardBg else AColor.parseColor("#13161F")
+        rowBgPaint.color = if (index % 2 == 0) theme.cardBg else AColor.parseColor("#CC13161F")
         canvas.drawRoundRect(rect, 10f, 10f, rowBgPaint)
 
         if (index < 3) {
@@ -223,20 +248,225 @@ fun generateStandingsPoster(
         currentY += rowHeight + rowGap
     }
 
-    // 6. Footer Watermark
-    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AColor.parseColor("#7D8597")
-        textSize = 22f
+    return bitmap
+}
+
+fun generateSlotListPoster(
+    tournamentName: String,
+    mapAndTime: String,
+    roomId: String,
+    roomPass: String,
+    slots: List<SlotEntry>,
+    theme: PosterTheme,
+    logoBitmap: Bitmap? = null,
+    bgBitmap: Bitmap? = null,
+    watermark: String = "POWERED BY BAZ SCRIMS"
+): Bitmap {
+    val width = 1080
+    val height = 1350
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    drawPosterBackground(canvas, width, height, theme, bgBitmap)
+    drawPosterLogoAndFooter(canvas, width, height, theme, logoBitmap, watermark)
+
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.WHITE
+        textSize = 52f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
-        letterSpacing = 0.15f
     }
-    canvas.drawText("POWERED BY BAZ SCRIMS", width / 2f, height - 32f, footerPaint)
+    canvas.drawText(tournamentName.uppercase().take(22), width / 2f, 92f, titlePaint)
+
+    val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.accent
+        textSize = 26f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        letterSpacing = 0.12f
+    }
+    canvas.drawText("OFFICIAL SLOT LIST  •  $mapAndTime", width / 2f, 138f, subPaint)
+
+    if (roomId.isNotBlank() || roomPass.isNotBlank()) {
+        val roomRect = RectF(160f, 160f, width - 160f, 214f)
+        val roomBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.cardBg }
+        val roomBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.secondary
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+        }
+        canvas.drawRoundRect(roomRect, 12f, 12f, roomBg)
+        canvas.drawRoundRect(roomRect, 12f, 12f, roomBorder)
+
+        val roomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AColor.WHITE
+            textSize = 24f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("ROOM ID: ${roomId.ifBlank { "TBA" }}    |    PASS: ${roomPass.ifBlank { "TBA" }}", width / 2f, 196f, roomPaint)
+    }
+
+    // 2-Column Grid for up to 25 Slots
+    val startY = 240f
+    val colWidth = 475f
+    val rowHeight = 68f
+    val rowGap = 11f
+    val leftX = 50f
+    val rightX = 555f
+
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.cardBg }
+    val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.accent }
+    val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.BLACK
+        textSize = 24f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.WHITE
+        textSize = 24f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    val totalSlots = maxOf(slots.size, 16).coerceAtMost(25)
+    for (i in 0 until totalSlots) {
+        val isLeft = i < 13
+        val colX = if (isLeft) leftX else rightX
+        val rowIdx = if (isLeft) i else i - 13
+        val y = startY + rowIdx * (rowHeight + rowGap)
+
+        val rect = RectF(colX, y, colX + colWidth, y + rowHeight)
+        canvas.drawRoundRect(rect, 12f, 12f, cardPaint)
+
+        val badgeRect = RectF(colX + 10f, y + 10f, colX + 82f, y + rowHeight - 10f)
+        canvas.drawRoundRect(badgeRect, 8f, 8f, badgePaint)
+
+        val slotStr = (i + 1).toString().padStart(2, '0')
+        canvas.drawText("#$slotStr", colX + 46f, y + 43f, numPaint)
+
+        val teamLabel = if (i < slots.size) slots[i].name.take(18) else "OPEN SLOT"
+        namePaint.color = if (i < slots.size) AColor.WHITE else AColor.parseColor("#667085")
+        canvas.drawText(teamLabel, colX + 98f, y + 43f, namePaint)
+    }
 
     return bitmap
 }
 
-fun savePosterToGallery(context: Context, bitmap: Bitmap, title: String): Uri? {
+fun generateChampionMvpPoster(
+    tournamentName: String,
+    champion: TeamStanding,
+    mvp: TeamStanding?,
+    theme: PosterTheme,
+    logoBitmap: Bitmap? = null,
+    bgBitmap: Bitmap? = null,
+    watermark: String = "POWERED BY BAZ SCRIMS"
+): Bitmap {
+    val width = 1080
+    val height = 1350
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    drawPosterBackground(canvas, width, height, theme, bgBitmap)
+    drawPosterLogoAndFooter(canvas, width, height, theme, logoBitmap, watermark)
+
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.WHITE
+        textSize = 54f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText(tournamentName.uppercase().take(22), width / 2f, 110f, titlePaint)
+
+    val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.accent
+        textSize = 34f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        letterSpacing = 0.2f
+    }
+    canvas.drawText("🏆  TOURNAMENT CHAMPIONS  🏆", width / 2f, 220f, badgePaint)
+
+    // Champion Hero Card
+    val champRect = RectF(80f, 260f, width - 80f, 690f)
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.cardBg }
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.accent
+        style = Paint.Style.STROKE
+        strokeWidth = 6f
+    }
+    canvas.drawRoundRect(champRect, 28f, 28f, cardPaint)
+    canvas.drawRoundRect(champRect, 28f, 28f, borderPaint)
+
+    val rank1Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.accent
+        textSize = 42f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText("#1 WINNER WINNER CHICKEN DINNER", width / 2f, 345f, rank1Paint)
+
+    val champNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.WHITE
+        textSize = 78f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText(champion.teamName.uppercase().take(16), width / 2f, 475f, champNamePaint)
+
+    val statPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.secondary
+        textSize = 36f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText(
+        "TOTAL: ${champion.totalPts} PTS   •   KILLS: ${champion.killPts}   •   WWCD: ${champion.wwcd}",
+        width / 2f,
+        610f,
+        statPaint
+    )
+
+    // MVP Hero Card
+    val topFragger = mvp ?: champion
+    val mvpRect = RectF(80f, 760f, width - 80f, 1140f)
+    val mvpBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.secondary
+        style = Paint.Style.STROKE
+        strokeWidth = 5f
+    }
+    canvas.drawRoundRect(mvpRect, 28f, 28f, cardPaint)
+    canvas.drawRoundRect(mvpRect, 28f, 28f, mvpBorder)
+
+    val mvpTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.secondary
+        textSize = 36f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+        letterSpacing = 0.15f
+    }
+    canvas.drawText("🔥  MVP / TOP FRAGGER  🔥", width / 2f, 845f, mvpTitlePaint)
+
+    val mvpNamePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = AColor.WHITE
+        textSize = 66f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText(topFragger.teamName.uppercase().take(16), width / 2f, 965f, mvpNamePaint)
+
+    val mvpKillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.accent
+        textSize = 44f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText("${topFragger.killPts} TOTAL FINISHES", width / 2f, 1070f, mvpKillPaint)
+
+    return bitmap
+}
+
+fun savePosterToGallery(context: Context, bitmap: Bitmap): Uri? {
     val filename = "BAZ_Scrims_${System.currentTimeMillis()}.png"
     val contentValues = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, filename)
@@ -266,12 +496,12 @@ fun savePosterToGallery(context: Context, bitmap: Bitmap, title: String): Uri? {
     }
 }
 
-fun sharePosterImage(context: Context, bitmap: Bitmap, title: String) {
-    val uri = savePosterToGallery(context, bitmap, title) ?: return
+fun sharePosterImage(context: Context, bitmap: Bitmap) {
+    val uri = savePosterToGallery(context, bitmap) ?: return
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(shareIntent, "Share Points Table Poster"))
+    context.startActivity(Intent.createChooser(shareIntent, "Share Poster"))
 }
