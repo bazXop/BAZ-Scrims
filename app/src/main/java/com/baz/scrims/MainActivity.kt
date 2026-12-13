@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -66,8 +67,11 @@ fun BazScrimsTheme(content: @Composable () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BazScrimsApp() {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
+    var tournamentName by remember { mutableStateOf("BAZ T3 SCRIMS") }
     var pointSystem by remember { mutableStateOf("Official (10-6-5)") }
+    val savedMatches = remember { mutableStateListOf<SavedMatch>() }
 
     Scaffold(
         containerColor = BgDark,
@@ -100,8 +104,21 @@ fun BazScrimsApp() {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.DocumentScanner, contentDescription = "OCR Scanner") },
+                    icon = { Icon(Icons.Default.DocumentScanner, contentDescription = "OCR Scan") },
                     label = { Text("OCR Scan") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.Black,
+                        selectedTextColor = NeonYellow,
+                        indicatorColor = NeonYellow,
+                        unselectedIconColor = TextSecondary,
+                        unselectedTextColor = TextSecondary
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.EmojiEvents, contentDescription = "Standings") },
+                    label = { Text("Standings") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = Color.Black,
                         selectedTextColor = NeonYellow,
@@ -114,15 +131,29 @@ fun BazScrimsApp() {
         }
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (selectedTab == 0) {
-                SlotListScreen(
+            when (selectedTab) {
+                0 -> SlotListScreen(
+                    tournamentName = tournamentName,
+                    onTournamentNameChange = { tournamentName = it },
                     pointSystem = pointSystem,
                     onTogglePointSystem = {
                         pointSystem = if (pointSystem.startsWith("Official")) "Classic (15-12-10)" else "Official (10-6-5)"
                     }
                 )
-            } else {
-                OcrScannerScreen(pointSystem = pointSystem)
+                1 -> OcrScannerScreen(
+                    pointSystem = pointSystem,
+                    onSaveMatch = { matchRows ->
+                        val nextNum = (savedMatches.maxOfOrNull { it.matchNumber } ?: 0) + 1
+                        savedMatches.add(SavedMatch(nextNum, matchRows))
+                        Toast.makeText(context, "Match $nextNum saved to Standings!", Toast.LENGTH_SHORT).show()
+                        selectedTab = 2
+                    }
+                )
+                2 -> StandingsScreen(
+                    tournamentName = tournamentName,
+                    pointSystem = pointSystem,
+                    savedMatches = savedMatches
+                )
             }
         }
     }
@@ -130,12 +161,13 @@ fun BazScrimsApp() {
 
 @Composable
 fun SlotListScreen(
+    tournamentName: String,
+    onTournamentNameChange: (String) -> Unit,
     pointSystem: String,
     onTogglePointSystem: () -> Unit
 ) {
     val context = LocalContext.current
 
-    var tournamentName by remember { mutableStateOf("BAZ T3 SCRIMS") }
     var roomId by remember { mutableStateOf("") }
     var roomPass by remember { mutableStateOf("") }
     var mapAndTime by remember { mutableStateOf("Erangel | 9:00 PM") }
@@ -184,7 +216,7 @@ fun SlotListScreen(
 
             OutlinedTextField(
                 value = tournamentName,
-                onValueChange = { tournamentName = it },
+                onValueChange = onTournamentNameChange,
                 label = { Text("Tournament / Scrim Name") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()

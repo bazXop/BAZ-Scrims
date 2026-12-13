@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,7 +100,10 @@ fun parseOcrTextToResults(rawText: String): List<MatchResultRow> {
 }
 
 @Composable
-fun OcrScannerScreen(pointSystem: String) {
+fun OcrScannerScreen(
+    pointSystem: String,
+    onSaveMatch: (List<MatchResultRow>) -> Unit
+) {
     val context = LocalContext.current
     val isOfficial = pointSystem.startsWith("Official")
 
@@ -124,7 +128,7 @@ fun OcrScannerScreen(pointSystem: String) {
                         results.clear()
                         results.addAll(extracted)
                         isScanning = false
-                        Toast.makeText(context, "Scanned ${extracted.size} rows! Verify & Edit below.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Scanned ${extracted.size} rows! Verify & Save.", Toast.LENGTH_SHORT).show()
                     }
                     .addOnFailureListener { e ->
                         isScanning = false
@@ -143,7 +147,6 @@ fun OcrScannerScreen(pointSystem: String) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Upload / Scan Banner Card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -184,20 +187,22 @@ fun OcrScannerScreen(pointSystem: String) {
                 }
             }
 
-            if (rawOcrText.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (rawOcrText.isNotEmpty()) {
                     TextButton(onClick = { showRawText = !showRawText }) {
-                        Text(if (showRawText) "Hide Raw OCR Text" else "View Raw OCR Text", color = NeonCyan, fontSize = 12.sp)
+                        Text(if (showRawText) "Hide Raw Text" else "View Raw Text", color = NeonCyan, fontSize = 12.sp)
                     }
-                    TextButton(onClick = {
-                        results.add(MatchResultRow(nextId++, results.size + 1, "New Team", 0))
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = NeonYellow, modifier = Modifier.size(16.dp))
-                        Text(" Add Row", color = NeonYellow, fontSize = 12.sp)
-                    }
+                } else {
+                    Spacer(Modifier.width(1.dp))
+                }
+                TextButton(onClick = {
+                    results.add(MatchResultRow(nextId++, results.size + 1, "New Team", 0))
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = null, tint = NeonYellow, modifier = Modifier.size(16.dp))
+                    Text(" Add Row", color = NeonYellow, fontSize = 12.sp)
                 }
             }
 
@@ -205,7 +210,7 @@ fun OcrScannerScreen(pointSystem: String) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 110.dp)
+                        .heightIn(max = 100.dp)
                         .background(BgDark, RoundedCornerShape(8.dp))
                         .padding(8.dp)
                 ) {
@@ -214,7 +219,6 @@ fun OcrScannerScreen(pointSystem: String) {
             }
         }
 
-        // Table Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -228,7 +232,6 @@ fun OcrScannerScreen(pointSystem: String) {
             Spacer(Modifier.width(28.dp))
         }
 
-        // Verify & Edit List
         if (results.isEmpty()) {
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -307,6 +310,22 @@ fun OcrScannerScreen(pointSystem: String) {
                         }
                     }
                 }
+            }
+
+            // Save Match Button
+            Button(
+                onClick = {
+                    onSaveMatch(results.map { it.copy() })
+                    results.clear()
+                    rawOcrText = ""
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonCyan),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
+                Spacer(Modifier.width(8.dp))
+                Text("SAVE MATCH TO STANDINGS", color = Color.Black, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
