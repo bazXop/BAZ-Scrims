@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,7 +36,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             BazScrimsTheme {
-                BazScrimsScreen()
+                BazScrimsApp()
             }
         }
     }
@@ -63,14 +65,80 @@ fun BazScrimsTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BazScrimsScreen() {
+fun BazScrimsApp() {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var pointSystem by remember { mutableStateOf("Official (10-6-5)") }
+
+    Scaffold(
+        containerColor = BgDark,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("BAZ ", color = NeonYellow, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                        Text("SCRIMS", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = CardDark)
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = CardDark) {
+                NavigationBarItem(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    icon = { Icon(Icons.Default.FormatListNumbered, contentDescription = "Slot List") },
+                    label = { Text("Slot List") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.Black,
+                        selectedTextColor = NeonYellow,
+                        indicatorColor = NeonYellow,
+                        unselectedIconColor = TextSecondary,
+                        unselectedTextColor = TextSecondary
+                    )
+                )
+                NavigationBarItem(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    icon = { Icon(Icons.Default.DocumentScanner, contentDescription = "OCR Scanner") },
+                    label = { Text("OCR Scan") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color.Black,
+                        selectedTextColor = NeonYellow,
+                        indicatorColor = NeonYellow,
+                        unselectedIconColor = TextSecondary,
+                        unselectedTextColor = TextSecondary
+                    )
+                )
+            }
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (selectedTab == 0) {
+                SlotListScreen(
+                    pointSystem = pointSystem,
+                    onTogglePointSystem = {
+                        pointSystem = if (pointSystem.startsWith("Official")) "Classic (15-12-10)" else "Official (10-6-5)"
+                    }
+                )
+            } else {
+                OcrScannerScreen(pointSystem = pointSystem)
+            }
+        }
+    }
+}
+
+@Composable
+fun SlotListScreen(
+    pointSystem: String,
+    onTogglePointSystem: () -> Unit
+) {
     val context = LocalContext.current
 
     var tournamentName by remember { mutableStateOf("BAZ T3 SCRIMS") }
     var roomId by remember { mutableStateOf("") }
     var roomPass by remember { mutableStateOf("") }
     var mapAndTime by remember { mutableStateOf("Erangel | 9:00 PM") }
-    var pointSystem by remember { mutableStateOf("Official (10-6-5)") }
 
     var newTeamName by remember { mutableStateOf("") }
     val teams = remember { mutableStateListOf<String>() }
@@ -98,199 +166,176 @@ fun BazScrimsScreen() {
         return sb.toString()
     }
 
-    Scaffold(
-        containerColor = BgDark,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("BAZ ", color = NeonYellow, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-                        Text("SCRIMS", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = CardDark)
-            )
-        }
-    ) { padding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxWidth()
+                .background(CardDark, RoundedCornerShape(14.dp))
+                .border(1.dp, Color(0xFF262B36), RoundedCornerShape(14.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Tournament & Room Details Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CardDark, RoundedCornerShape(14.dp))
-                    .border(1.dp, Color(0xFF262B36), RoundedCornerShape(14.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("MATCH & ROOM SETUP", color = NeonCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("MATCH & ROOM SETUP", color = NeonCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
+            OutlinedTextField(
+                value = tournamentName,
+                onValueChange = { tournamentName = it },
+                label = { Text("Tournament / Scrim Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = tournamentName,
-                    onValueChange = { tournamentName = it },
-                    label = { Text("Tournament / Scrim Name") },
+                    value = roomId,
+                    onValueChange = { roomId = it },
+                    label = { Text("Room ID") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.weight(1f)
                 )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = roomId,
-                        onValueChange = { roomId = it },
-                        label = { Text("Room ID") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = roomPass,
-                        onValueChange = { roomPass = it },
-                        label = { Text("Password") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = mapAndTime,
-                        onValueChange = { mapAndTime = it },
-                        label = { Text("Map & Time") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            pointSystem = if (pointSystem.startsWith("Official")) "Classic (15-12-10)" else "Official (10-6-5)"
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232836)),
-                        modifier = Modifier.align(Alignment.CenterVertically).height(54.dp)
-                    ) {
-                        Text(if (pointSystem.startsWith("Official")) "10-6-5" else "15-12-10", color = NeonYellow, fontWeight = FontWeight.Bold)
-                    }
-                }
+                OutlinedTextField(
+                    value = roomPass,
+                    onValueChange = { roomPass = it },
+                    label = { Text("Password") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            // Add Team Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = newTeamName,
-                    onValueChange = { newTeamName = it },
-                    label = { Text("Add Team (Slot ${teams.size + 1})") },
+                    value = mapAndTime,
+                    onValueChange = { mapAndTime = it },
+                    label = { Text("Map & Time") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
                 Button(
-                    onClick = {
-                        val trimmed = newTeamName.trim()
-                        if (trimmed.isNotEmpty() && teams.size < 25) {
-                            teams.add(trimmed)
-                            newTeamName = ""
-                        } else if (teams.size >= 25) {
-                            Toast.makeText(context, "Max 25 slots full!", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
-                    modifier = Modifier.height(54.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.Black)
-                }
-            }
-
-            // Slot List Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("SLOT LIST (${teams.size}/25)", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                if (teams.isNotEmpty()) {
-                    TextButton(onClick = { teams.clear() }) {
-                        Text("Clear All", color = Color(0xFFFF5252), fontSize = 12.sp)
-                    }
-                }
-            }
-
-            // Teams List
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                itemsIndexed(teams) { index, team ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(CardDark, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .background(NeonYellow.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "#${(index + 1).toString().padStart(2, '0')}",
-                                    color = NeonYellow,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            Text(team, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        }
-                        IconButton(onClick = { teams.removeAt(index) }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "Remove", tint = TextSecondary)
-                        }
-                    }
-                }
-            }
-
-            // Action Buttons (Copy & Share)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Button(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Slot List", buildFormattedSlotList()))
-                        Toast.makeText(context, "Slot List Copied!", Toast.LENGTH_SHORT).show()
-                    },
+                    onClick = onTogglePointSystem,
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232836)),
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier.align(Alignment.CenterVertically).height(54.dp)
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("COPY", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Text(if (pointSystem.startsWith("Official")) "10-6-5" else "15-12-10", color = NeonYellow, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
 
-                Button(
-                    onClick = {
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, buildFormattedSlotList())
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share Slot List"))
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("SHARE", color = Color.Black, fontWeight = FontWeight.ExtraBold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = newTeamName,
+                onValueChange = { newTeamName = it },
+                label = { Text("Add Team (Slot ${teams.size + 1})") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    val trimmed = newTeamName.trim()
+                    if (trimmed.isNotEmpty() && teams.size < 25) {
+                        teams.add(trimmed)
+                        newTeamName = ""
+                    } else if (teams.size >= 25) {
+                        Toast.makeText(context, "Max 25 slots full!", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
+                modifier = Modifier.height(54.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add", tint = Color.Black)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("SLOT LIST (${teams.size}/25)", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (teams.isNotEmpty()) {
+                TextButton(onClick = { teams.clear() }) {
+                    Text("Clear All", color = Color(0xFFFF5252), fontSize = 12.sp)
                 }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            itemsIndexed(teams) { index, team ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(CardDark, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .background(NeonYellow.copy(alpha = 0.15f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "#${(index + 1).toString().padStart(2, '0')}",
+                                color = NeonYellow,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Text(team, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    }
+                    IconButton(onClick = { teams.removeAt(index) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = TextSecondary)
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Slot List", buildFormattedSlotList()))
+                    Toast.makeText(context, "Slot List Copied!", Toast.LENGTH_SHORT).show()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF232836)),
+                modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("COPY", color = TextPrimary, fontWeight = FontWeight.Bold)
+            }
+
+            Button(
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, buildFormattedSlotList())
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share Slot List"))
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NeonYellow),
+                modifier = Modifier.weight(1f).height(50.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("SHARE", color = Color.Black, fontWeight = FontWeight.ExtraBold)
             }
         }
     }
