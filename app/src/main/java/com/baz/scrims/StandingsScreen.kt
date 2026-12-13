@@ -4,7 +4,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -106,6 +112,22 @@ fun StandingsScreen(
 
     var showPosterDialog by remember { mutableStateOf(false) }
     var selectedTheme by remember { mutableStateOf(PosterTheme.CYBER_GOLD) }
+    var customLogoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+
+    val logoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    customLogoBitmap = BitmapFactory.decodeStream(stream)
+                }
+                Toast.makeText(context, "Custom Logo Added!", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Failed to load logo", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     fun buildFormattedStandings(): String {
         val sb = StringBuilder()
@@ -127,8 +149,8 @@ fun StandingsScreen(
     }
 
     if (showPosterDialog && standings.isNotEmpty()) {
-        val previewBitmap = remember(selectedTheme, standings, tournamentName) {
-            generateStandingsPoster(tournamentName, savedMatches.size, standings, selectedTheme)
+        val previewBitmap = remember(selectedTheme, standings, tournamentName, customLogoBitmap) {
+            generateStandingsPoster(tournamentName, savedMatches.size, standings, selectedTheme, customLogoBitmap)
         }
 
         Dialog(onDismissRequest = { showPosterDialog = false }) {
@@ -140,7 +162,21 @@ fun StandingsScreen(
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("HD ESPORTS POSTER", color = NeonYellow, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("HD ESPORTS POSTER", color = NeonYellow, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    TextButton(
+                        onClick = { logoPicker.launch("image/*") },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (customLogoBitmap == null) "ADD LOGO" else "CHANGE LOGO", color = NeonCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
 
                 // Theme Selector Chips
                 Row(
@@ -176,7 +212,7 @@ fun StandingsScreen(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(380.dp)
+                        .height(360.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(BgDark)
                 )

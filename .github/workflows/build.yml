@@ -1,4 +1,4 @@
-name: Build BAZ Scrims APK
+name: Build BAZ Scrims Release APK
 
 on:
   push:
@@ -23,11 +23,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore baz-release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias bazscrims \
+            -storepass bazscrims2026 \
+            -keypass bazscrims2026 \
+            -dname "CN=BAZ OP, OU=Gaming, O=BAZ Scrims, L=Guwahati, S=Assam, C=IN"
 
-      - name: Upload APK
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/baz-release.jks
+          KEYSTORE_PASSWORD: bazscrims2026
+          KEY_ALIAS: bazscrims
+          KEY_PASSWORD: bazscrims2026
+        run: gradle assembleRelease --stacktrace
+
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BAZ-Scrims-Phase4-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: BAZ-Scrims-v1.0-Release-Signed-APK
+          path: app/build/outputs/apk/release/app-release.apk

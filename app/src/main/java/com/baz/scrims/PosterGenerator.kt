@@ -54,7 +54,8 @@ fun generateStandingsPoster(
     tournamentName: String,
     matchCount: Int,
     standings: List<TeamStanding>,
-    theme: PosterTheme
+    theme: PosterTheme,
+    logoBitmap: Bitmap? = null
 ): Bitmap {
     val width = 1080
     val height = 1350
@@ -74,18 +75,31 @@ fun generateStandingsPoster(
     val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.accent }
     canvas.drawRect(0f, 0f, width.toFloat(), 14f, accentPaint)
 
+    // Custom Logo (Top-Left if selected)
+    if (logoBitmap != null) {
+        val scaledLogo = Bitmap.createScaledBitmap(logoBitmap, 104, 104, true)
+        val logoRect = RectF(56f, 40f, 160f, 144f)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = theme.accent
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+        canvas.drawBitmap(scaledLogo, 56f, 40f, null)
+        canvas.drawRect(logoRect, borderPaint)
+    }
+
     // 2. Title & Subtitle
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AColor.WHITE
-        textSize = 58f
+        textSize = 54f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
-    canvas.drawText(tournamentName.uppercase().take(24), width / 2f, 96f, titlePaint)
+    canvas.drawText(tournamentName.uppercase().take(22), width / 2f, 96f, titlePaint)
 
     val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.accent
-        textSize = 28f
+        textSize = 26f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
         letterSpacing = 0.12f
@@ -151,7 +165,7 @@ fun generateStandingsPoster(
     canvas.drawText("KILLS", 865f, hY, hCenterPaint)
     canvas.drawText("TOTAL", 965f, hY, hCenterPaint)
 
-    // 5. Team Rows (Up to Top 16 teams fit cleanly)
+    // 5. Team Rows
     val displayTeams = standings.take(16)
     val rowHeight = 56f
     val rowGap = 7f
@@ -184,7 +198,6 @@ fun generateStandingsPoster(
         rowBgPaint.color = if (index % 2 == 0) theme.cardBg else AColor.parseColor("#13161F")
         canvas.drawRoundRect(rect, 10f, 10f, rowBgPaint)
 
-        // Top 3 left strip
         if (index < 3) {
             val stripColor = when (index) {
                 0 -> AColor.parseColor("#FFD700")

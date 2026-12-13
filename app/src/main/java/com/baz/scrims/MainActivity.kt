@@ -68,10 +68,36 @@ fun BazScrimsTheme(content: @Composable () -> Unit) {
 @Composable
 fun BazScrimsApp() {
     val context = LocalContext.current
+    val initialData = remember { StorageHelper.load(context) }
+
     var selectedTab by remember { mutableIntStateOf(0) }
-    var tournamentName by remember { mutableStateOf("BAZ T3 SCRIMS") }
-    var pointSystem by remember { mutableStateOf("Official (10-6-5)") }
-    val savedMatches = remember { mutableStateListOf<SavedMatch>() }
+    var tournamentName by remember { mutableStateOf(initialData.tournamentName) }
+    var roomId by remember { mutableStateOf(initialData.roomId) }
+    var roomPass by remember { mutableStateOf(initialData.roomPass) }
+    var mapAndTime by remember { mutableStateOf(initialData.mapAndTime) }
+    var pointSystem by remember { mutableStateOf(initialData.pointSystem) }
+
+    val teams = remember { mutableStateListOf<String>().apply { addAll(initialData.teams) } }
+    val savedMatches = remember { mutableStateListOf<SavedMatch>().apply { addAll(initialData.savedMatches) } }
+
+    // Auto-save whenever any data changes
+    LaunchedEffect(
+        tournamentName, roomId, roomPass, mapAndTime, pointSystem,
+        teams.toList(), savedMatches.toList()
+    ) {
+        StorageHelper.save(
+            context,
+            SavedAppData(
+                tournamentName = tournamentName,
+                roomId = roomId,
+                roomPass = roomPass,
+                mapAndTime = mapAndTime,
+                pointSystem = pointSystem,
+                teams = teams.toList(),
+                savedMatches = savedMatches.toList()
+            )
+        )
+    }
 
     Scaffold(
         containerColor = BgDark,
@@ -135,10 +161,17 @@ fun BazScrimsApp() {
                 0 -> SlotListScreen(
                     tournamentName = tournamentName,
                     onTournamentNameChange = { tournamentName = it },
+                    roomId = roomId,
+                    onRoomIdChange = { roomId = it },
+                    roomPass = roomPass,
+                    onRoomPassChange = { roomPass = it },
+                    mapAndTime = mapAndTime,
+                    onMapAndTimeChange = { mapAndTime = it },
                     pointSystem = pointSystem,
                     onTogglePointSystem = {
                         pointSystem = if (pointSystem.startsWith("Official")) "Classic (15-12-10)" else "Official (10-6-5)"
-                    }
+                    },
+                    teams = teams
                 )
                 1 -> OcrScannerScreen(
                     pointSystem = pointSystem,
@@ -163,17 +196,18 @@ fun BazScrimsApp() {
 fun SlotListScreen(
     tournamentName: String,
     onTournamentNameChange: (String) -> Unit,
+    roomId: String,
+    onRoomIdChange: (String) -> Unit,
+    roomPass: String,
+    onRoomPassChange: (String) -> Unit,
+    mapAndTime: String,
+    onMapAndTimeChange: (String) -> Unit,
     pointSystem: String,
-    onTogglePointSystem: () -> Unit
+    onTogglePointSystem: () -> Unit,
+    teams: MutableList<String>
 ) {
     val context = LocalContext.current
-
-    var roomId by remember { mutableStateOf("") }
-    var roomPass by remember { mutableStateOf("") }
-    var mapAndTime by remember { mutableStateOf("Erangel | 9:00 PM") }
-
     var newTeamName by remember { mutableStateOf("") }
-    val teams = remember { mutableStateListOf<String>() }
 
     fun buildFormattedSlotList(): String {
         val sb = StringBuilder()
@@ -225,14 +259,14 @@ fun SlotListScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = roomId,
-                    onValueChange = { roomId = it },
+                    onValueChange = onRoomIdChange,
                     label = { Text("Room ID") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = roomPass,
-                    onValueChange = { roomPass = it },
+                    onValueChange = onRoomPassChange,
                     label = { Text("Password") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -242,7 +276,7 @@ fun SlotListScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = mapAndTime,
-                    onValueChange = { mapAndTime = it },
+                    onValueChange = onMapAndTimeChange,
                     label = { Text("Map & Time") },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
